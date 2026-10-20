@@ -1,0 +1,29 @@
+{
+  "cli_version": "0.8.42",
+  "checkpoint_id": "cd300cd6487f",
+  "strategy": "manual-commit",
+  "branch": "feature/daily-review",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "src/lib/components/DailyDialog.svelte",
+    "src/lib/components/JournalView.svelte",
+    "src/lib/components/RatingChart.svelte",
+    "src/lib/journal.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/cd/300cd6487f/0/metadata.json",
+      "transcript": "/cd/300cd6487f/0/full.jsonl",
+      "compact_transcript": "/cd/300cd6487f/0/transcript.jsonl",
+      "content_hash": "/cd/300cd6487f/0/content_hash.txt",
+      "prompt": "/cd/300cd6487f/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 104,
+    "cache_creation_tokens": 269518,
+    "cache_read_tokens": 5823900,
+    "output_tokens": 55358,
+    "api_call_count": 52
+  }
+}

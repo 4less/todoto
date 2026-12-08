@@ -1,0 +1,206 @@
+please cleanup temporary and not needed files anymore forom src-tauri
+
+---
+
+<pasted_content id="f288">
+ I would like to pin certain todos/documents in todoto to the project. I think project view is quite important as I realize
+  now.. I want to have a location where resources are bundles as well as todos, but it needs to be simple. I have not used
+  it much in the past 2 month as I found myself being overwhelmed by tiny little tasks I did not do. I dont know how to
+  change todoto to make it better for me. How would you find out what I need in this tool?=
+</pasted_content id="f288">
+
+---
+
+Also a single todo should have multiple documents.. Ill answer your questions
+
+---
+
+dont you have access to the todo repo?
+
+---
+
+I came back from holiday.. I think at some point todoto a) didnt feel novel anymore b) blew up in displayed complexity and was rather overwhelming with all the old tasks. c) Also I feel todos were not well enough connected, so todos did not naturally display progression in a project. d) separate documents do not feel super natural.. e) I am not sure whether projects as tags work super super well. tags are fine, but I underuse them .. I would at least need a project overview page (customizable) like a projects dashboard to see what the top tasks are in each rpoject waiting on me ...
+
+---
+
+start with dashboard and then afterwards Implement all those step by step
+
+---
+
+go
+
+---
+
+<pasted_content id="f288">
+
+   Compiling dunce v1.0.5
+   Compiling dtoa v1.0.11
+   Compiling percent-encoding v2.3.2
+   Compiling utf-8 v0.7.6
+   Compiling same-file v1.0.6
+   Compiling ctor-proc-macro v0.0.7
+   Compiling walkdir v2.5.0
+   Compiling tendril v0.5.0
+   Compiling form_urlencoded v1.2.2
+error when starting dev server:        ] 136/464: ctor-proc-macro, form_urlencoded, serde_json, aho-corasick, regex-syntax,…
+Error: Port 1420 is already in use
+    at Server.onError (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:25023:18)
+    at Server.emit (node:events:517:28)
+    at emitErrorNT (node:net:1838:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21)
+   Compiling ctor v0.8.0
+       Error The "beforeDevCommand" terminated with a non-zero status code.on, aho-corasick, regex-syntax, tendril, cc, web…
+error: Recipe `dev` failed on line 13 with exit code 1
+(base) joachim@joachim-NP5x-6x-7x-SNx:~/git/4less/todoto$ 
+</pasted_content id="f288">
+
+---
+
+First make sure "just dev" is working agian
+
+---
+
+port
+
+---
+
+<task-notification>
+<task-id>b4bzzh3mw</task-id>
+<tool-use-id>REDACTED</tool-use-id>
+<output-file>/tmp/claude-1000/-home-joachim-git-4less-todoto/4d6545d2-6996-476c-8a32-68cac05e88ee/tasks/b4bzzh3mw.output</output-file>
+<status>completed</status>
+<summary>Background command "Start the desktop dev app, wait for launch, then stop it" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+which "permissions" in pat github to set again
+
+---
+
+<task-notification>
+<task-id>brlxm0ro7</task-id>
+<tool-use-id>toolu_01VcQuErWnArN3ERoyCv9sNA</tool-use-id>
+<output-file>/tmp/claude-1000/-home-joachim-git-4less-todoto/4d6545d2-6996-476c-8a32-68cac05e88ee/tasks/brlxm0ro7.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the dev app to launch and show the last log lines" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Okay. Please let me drag and drop reorder projects in the dashboard. Also  implement the things for attaching files etc to  todos. They dont own it, also resources have tags I would say. And tags that define projects e.g. can define which resources show up in a project view.
+
+---
+
+<pasted_content id="f288">
+[plugin:vite:import-analysis] Failed to resolve import "$lib/components/TodoResources.svelte" from "src/lib/components/TasksView.svelte". Does the file exist?
+39 |  import NotesEditor from '$lib/components/NotesEditor.svelte';
+40 |  import WhiteboardStrip from '$lib/components/WhiteboardStrip.svelte';
+41 |  import TodoResources from '$lib/components/TodoResources.svelte';
+   |                             ^
+42 |  import TagInput from '$lib/components/TagInput.svelte';
+43 |  import { tags as tagRegistry } from '$lib/stores';
+    at TransformPluginContext._formatLog (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:42553:41)
+    at TransformPluginContext.error (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:42550:16)
+    at normalizeUrl (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:40529:23)
+    at async file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:40648:37
+    at async Promise.all (index 11)
+    at async TransformPluginContext.transform (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:40575:7)
+    at async EnvironmentPluginContainer.transform (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:42348:18)
+    at async loadAndTransform (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:35740:27)
+    at async viteTransformMiddleware (file:///home/joachim/git/4less/todoto/node_modules/vite/dist/node/chunks/dep-Dq2t6Dq0.js:37264:24
+Click outside, press Esc key, or fix the code to dismiss.
+You can also disable this overlay by setting server.hmr.overlay to false in vite.config.js.
+</pasted_content id="f288">
+
+---
+
+Please allow for drag and drop attachment from the filesystem. Attachments are not copied in, they are linked
+
+---
+
+Document view is outdated. I think it is not working to have a separate document view
+
+---
+
+in the dashbaord, do not show the last crossed item on top
+
+---
+
+[Image #4], please show them with icons according to filetype. Show one row of items last used. Have a separate resource view than can be accessed by clicking "More.." or "All resources" im not set on any, see what works
+
+---
+
+No, not just a small icon. Make it look like in a file viewer
+
+---
+
+The notes should be a markdown file and be pinned as "main"
+
+---
+
+Make "Attach" and "NewDoc" As large as the other icons
+
+---
+
+[Image #5], its too small, its still not the size of the others
+
+---
+
+Brainstorming is not a file resource. "Notes" are markdown files at should be marked as such. [Image #6], rework the workspace/project resource view. Allow for right clicking resources to open a context window to add further tags
+
+---
+
+Folders can also be resources
+
+---
+
+Brainstorming is a resource in a way, but it should not be mingled with the linked files folders etc
+
+---
+
+[Image #7], I would like for words to be linked to a "Dictionary Entry". Basically a small flashcard where I can in a MD link to an explanation of a word, here friability,or a concept. THis will be linked in future as well... Would you save those individually in MDs? or how would you do that? Maybe a format where there is a TLDR shown, but you can also (only if there is more info) open the whole page and then there is an artical for that word
+
+---
+
+can you add a "open with"
+
+---
+
+for file resources
+
+---
+
+its not always the tool i want to use
+
+---
+
+go build
+
+---
+
+Dictionary window opens on click (keep clicked) but disappears if I release the mouse click
+
+---
+
+Do you think it would make sense to have an encryption? SUch that files can be added locally, but they will be encrypted. And only if you set the right key, the files will make sense for you?=  Since the files will be on github (maybe not public repo but still). How would this be setup? From a user perspective, you can say for a file "save locally (encrypted)". Then a file is saved within the linked repo and encrypted. Also it shows whether the linked file on the computer and the encrypted file in the repo are out of sync to "update them"
+
+---
+
+Is this encryption "solvable" with AI, brute force, or any known method in reasonable time without the passphrase?
+
+---
+
+Can the passphrase just be a 32 digit random hash?
+
+---
+
+not digit necessarily
+
+---
+
+Yes please implement this system
+
+---
+
+Where is the key stored for todoto? locally?

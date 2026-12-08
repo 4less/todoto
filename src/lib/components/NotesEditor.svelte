@@ -9,6 +9,7 @@
   import { api } from '$lib/api';
   import { toDisplayMarkdown, toStoredMarkdown } from '$lib/images';
   import { installLinkPlugin } from '$lib/milkdownLinks';
+  import { installDefineButton } from '$lib/milkdownDict';
   import { attachMention } from '$lib/mentions';
   import type { Todo, CommitInfo } from '$lib/types';
 
@@ -533,7 +534,7 @@
         removeFloatBtn = attachCodeCopyButtons(pm);
       }
       patchToolbarCodeButton(c, el);
-      removeCodeBox = installCodeBoxButton(c);
+      { const a = installCodeBoxButton(c), b = installDefineButton(c); removeCodeBox = () => { a(); b(); }; }
       c.editor.action((ctx) => { installSingleLineDecoPlugin(ctx); installLinkPlugin(ctx); });
       notesEditorLoading = false; // clear AFTER plugin install which may fire markdownUpdated
 

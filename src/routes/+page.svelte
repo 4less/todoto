@@ -6,7 +6,7 @@
   import { notes, todos, settings, activeView, showSettings, syncState, diskFolders, theme,
     projects, activeProjectId, taskFilterTag, taskFilterGroupByTags, taskFilterHideUngrouped,
     taskFilterToday, draggingTodoId, dragOverToday, activeTimers, focusRequest, projectApplyTick,
-    whiteboards, openWhiteboardId, tags, showTagManager, journal, dailyDialog, dailyDialogDay } from '$lib/stores';
+    whiteboards, openWhiteboardId, tags, showTagManager, journal, dailyDialog, dailyDialogDay, linkedFiles } from '$lib/stores';
   import type { Project } from '$lib/types';
   import HomeView from '$lib/components/HomeView.svelte';
   import TasksView from '$lib/components/TasksView.svelte';
@@ -20,6 +20,13 @@
   import MentionHost from '$lib/components/MentionHost.svelte';
   import DailyDialog from '$lib/components/DailyDialog.svelte';
   import JournalView from '$lib/components/JournalView.svelte';
+  import ResourcesView from '$lib/components/ResourcesView.svelte';
+  import { listenForFileDrops } from '$lib/fileLinks';
+  import ResourceMenu from '$lib/components/ResourceMenu.svelte';
+  import { refreshVaultStatus } from '$lib/vault';
+  import { vaultKey } from '$lib/stores';
+  import DictHost from '$lib/components/DictHost.svelte';
+  import DictionaryView from '$lib/components/DictionaryView.svelte';
 
   let autoSyncTimer: ReturnType<typeof setInterval> | null = null;
   let loading = $state(true);
@@ -97,7 +104,7 @@
 
   // ── Data loading ──────────────────────────────────────────────────────────
   async function loadAll() {
-    const [n, t, s, f, p, w, g, j] = await Promise.all([api.getNotes(), api.getTodos(), api.getSettings(), api.getFolders(), api.getProjects(), api.getWhiteboards(), api.getTags(), api.getJournal()]);
+    const [n, t, s, f, p, w, g, j, lf] = await Promise.all([api.getNotes(), api.getTodos(), api.getSettings(), api.getFolders(), api.getProjects(), api.getWhiteboards(), api.getTags(), api.getJournal(), api.getLinkedFiles()]);
     notes.set(n);
     todos.set(t);
     settings.set(s);
@@ -106,6 +113,7 @@
     whiteboards.set(w);
     tags.set(g);
     journal.set(j);
+    linkedFiles.set(lf);
     const lastSync = await api.getLastSync();
     syncState.update((st) => ({ ...st, lastSync }));
     scheduleAutoSync(s.auto_sync, s.sync_interval_seconds);
@@ -136,8 +144,8 @@
     syncState.update((s) => ({ ...s, syncing: true }));
     try {
       const result = await api.syncNow();
-      const [n, t, f, p, w, g, j] = await Promise.all([api.getNotes(), api.getTodos(), api.getFolders(), api.getProjects(), api.getWhiteboards(), api.getTags(), api.getJournal()]);
-      notes.set(n); todos.set(t); diskFolders.set(f); projects.set(p); tags.set(g);
+      const [n, t, f, p, w, g, j, lf] = await Promise.all([api.getNotes(), api.getTodos(), api.getFolders(), api.getProjects(), api.getWhiteboards(), api.getTags(), api.getJournal(), api.getLinkedFiles()]);
+      notes.set(n); todos.set(t); diskFolders.set(f); projects.set(p); tags.set(g); linkedFiles.set(lf);
       // Same for an open daily dialog: it edits a snapshot of its day's entry.
       if (!get(dailyDialog)) journal.set(j);
       // An open board is being edited right now — adopting the just-synced copy
@@ -157,13 +165,19 @@
 
   onMount(() => {
     loadAll().finally(() => { loading = false; });
-    const onFocus = () => void refreshNotesFromDisk();
+    const onFocus = () => { void refreshNotesFromDisk(); void refreshVaultStatus(); };
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onSystemChange = () => { if (get(theme) === 'system') applyTheme('system'); };
     window.addEventListener('keydown', handleKeydown);
     window.addEventListener('focus', onFocus);
     mq.addEventListener('change', onSystemChange);
+    // Files dragged in from the file manager get linked to the todo they land on.
+    let stopFileDrops = () => {};
+    let unmounted = false;
+    void listenForFileDrops().then((stop) => { if (unmounted) stop(); else stopFileDrops = stop; });
     return () => {
+      unmounted = true;
+      stopFileDrops();
       if (autoSyncTimer) clearInterval(autoSyncTimer);
       window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('focus', onFocus);
@@ -171,12 +185,17 @@
     };
   });
 
+  // Encrypted copies are re-checked whenever the list of files or the key changes
+  // (and on window focus, above), so a tile's lock badge reflects the file on disk.
+  $effect(() => { $linkedFiles; $vaultKey; void refreshVaultStatus(); });
+
   // ── Nav ───────────────────────────────────────────────────────────────────
   const navItems = [
     { id: 'home'   as const, label: 'Home',   svg: svgHome   },
     { id: 'tasks'  as const, label: 'Tasks',  svg: svgTasks  },
     { id: 'today'  as const, label: 'Today',  svg: svgToday  },
     { id: 'docs'   as const, label: 'Docs',   svg: svgDocs   },
+    { id: 'dictionary' as const, label: 'Dictionary', svg: svgDictionary },
     { id: 'journal' as const, label: 'Journal', svg: svgJournal },
     { id: 'search' as const, label: 'Search', svg: svgSearch },
   ];
@@ -196,6 +215,9 @@
   }
   function svgJournal() {
     return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
+  }
+  function svgDictionary() {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 12h4"/></svg>`;
   }
   function svgSearch() {
     return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
@@ -280,7 +302,7 @@
       <!-- An open board takes over the whole content area; only the menubar stays. -->
       <WhiteboardView boardId={$openWhiteboardId} />
     {:else if $activeView === 'home'}
-      <HomeView onSync={triggerSync} />
+      <HomeView onSync={triggerSync} onOpenProject={applyProject} />
     {:else if $activeView === 'tasks'}
       <TasksView />
     {:else if $activeView === 'docs'}
@@ -289,6 +311,10 @@
       <JournalView />
     {:else if $activeView === 'search'}
       <SearchView />
+    {:else if $activeView === 'resources'}
+      <ResourcesView />
+    {:else if $activeView === 'dictionary'}
+      <DictionaryView />
     {/if}
   </main>
 
@@ -373,6 +399,10 @@
 
   <!-- Renders the "@" suggestion and link picker for every field that opts in. -->
   <MentionHost />
+  <DictHost />
+
+  <!-- The right-click menu for any resource tile. -->
+  <ResourceMenu />
 
   <div class="splash {loading ? '' : 'done'}">
     <div class="splash-content">

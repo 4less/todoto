@@ -12,7 +12,7 @@ default:
 dev:
     npm run tauri dev
 
-# Start the web version only (http://localhost:1420)
+# Start the web version only (http://localhost:1430)
 dev-web:
     npm run dev
 

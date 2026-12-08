@@ -4,10 +4,13 @@
   import { api } from '$lib/api';
   import type { Todo, WorkSession, ProjectGroup } from '$lib/types';
   import { projectGroupsOf, groupOf, visibleGroupId } from '$lib/groups';
+  import { toggleTodoDone } from '$lib/todoActions';
   import { serializeAnnotations } from '$lib/taskAnnotations';
   import DatePicker from '$lib/components/DatePicker.svelte';
   import NotesEditor from '$lib/components/NotesEditor.svelte';
-  import WhiteboardStrip from '$lib/components/WhiteboardStrip.svelte';
+  import ProjectResources from '$lib/components/ProjectResources.svelte';
+  import TodoResources from '$lib/components/TodoResources.svelte';
+  import { fileDropTodoId } from '$lib/fileLinks';
   import TagInput from '$lib/components/TagInput.svelte';
   import { tags as tagRegistry } from '$lib/stores';
   import { canonicalizeAll } from '$lib/tags';
@@ -418,31 +421,7 @@
   );
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  async function toggleDone(todo: Todo) {
-    const nowMs = Date.now();
-    const now = new Date(nowMs).toISOString();
-    const markingDone = !todo.done;
-
-    if ($activeTimers.has(todo.id)) {
-      const startMs = $activeTimers.get(todo.id)!;
-      activeTimers.update((m) => { m.delete(todo.id); return m; });
-      const session: WorkSession = { start: new Date(startMs).toISOString(), end: now };
-      todo = { ...todo, work_sessions: [...(todo.work_sessions ?? []), session] };
-    } else if (markingDone) {
-      // Completing a task with no running timer still logs effort: a 1-minute
-      // session ending at the moment it's marked done.
-      const session: WorkSession = { start: new Date(nowMs - 60_000).toISOString(), end: now };
-      todo = { ...todo, work_sessions: [...(todo.work_sessions ?? []), session] };
-    }
-
-    const updated = await api.saveTodo({
-      ...todo,
-      done: markingDone,
-      finished_at: markingDone ? now : null,
-      started_at: !markingDone ? now : (todo.started_at ?? null),
-    });
-    todos.update((ts) => ts.map((t) => (t.id === updated.id ? updated : t)));
-  }
+  const toggleDone = toggleTodoDone;
 
   async function startTimer(todo: Todo) {
     const now = new Date().toISOString();
@@ -749,9 +728,9 @@
     </div>
   </header>
 
-  <!-- Whiteboards live under a project, alongside its tasks -->
+  <!-- A project's resources (docs and whiteboards carrying its tags) sit alongside its tasks -->
   {#if $activeProject && !focusMode}
-    <WhiteboardStrip />
+    <ProjectResources />
   {/if}
 
   <!-- Active filters — each chip removes that filter on click -->
@@ -894,7 +873,7 @@
         {@const childTimerHidden = hasChildren && !expandedChildren.has(todo.id) && $todos.some((t) => t.parent_id === todo.id && $activeTimers.has(t.id))}
 
         {@const hasNotes = notesOpenId === todo.id}
-        <div class="task-wrap {isChild ? 'child-wrap' : ''} {$taskShowDividers ? '' : 'no-divider'} {todo.done ? 'done' : ''} {isTimerActive || childTimerHidden ? 'wrap-timer' : ''} {isSelected ? 'wrap-selected' : ''} {isActive ? 'wrap-active' : ''} {hasNotes ? 'with-notes' : ''} {dropTargetId === todo.id ? 'drag-target' : ''} {pdrag?.id === todo.id ? 'dragging' : ''}"
+        <div class="task-wrap {isChild ? 'child-wrap' : ''} {$taskShowDividers ? '' : 'no-divider'} {todo.done ? 'done' : ''} {isTimerActive || childTimerHidden ? 'wrap-timer' : ''} {isSelected ? 'wrap-selected' : ''} {isActive ? 'wrap-active' : ''} {hasNotes ? 'with-notes' : ''} {dropTargetId === todo.id ? 'drag-target' : ''} {pdrag?.id === todo.id ? 'dragging' : ''} {$fileDropTodoId === todo.id ? 'file-drop' : ''}"
         data-todo-id={todo.id}>
         <div class="task-card" onmousedown={(e) => rowMouseDown(e, todo)}>
           {#if !isChild && todo.priority !== 'none'}
@@ -961,6 +940,9 @@
                     {#each todo.tags as tag}
                       <button class="tag-pill" onclick={(e) => { e.stopPropagation(); $taskFilterTag = tag; }} title="Filter by #{tag}">#{tag}</button>
                     {/each}
+                  {/if}
+                  {#if todo.resources?.length}
+                    <span class="time-chip" title="Attached resources"><svg class="meta-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>{todo.resources.length}</span>
                   {/if}
                   {#if totalMs > 0}
                     <button
@@ -1068,6 +1050,11 @@
             {/if}
           {/if}
         </div>
+
+        {#if editId !== todo.id && (isActive || (focusMode && focusTodoId === todo.id))}
+          <TodoResources {todo} mainOpen={notesOpenId === todo.id}
+            onToggleMain={() => (notesOpenId === todo.id ? closeNotes() : openNotes(todo))} />
+        {/if}
 
         {#if expandedSessions === todo.id && sessions.length > 0}
           <div class="sessions-panel" style="border-top: 1px solid var(--border); border-radius: 0;">
@@ -1505,6 +1492,8 @@
   /* Drag & drop feedback */
   .task-wrap.dragging { opacity: 0.4; }
   .task-wrap.drag-target { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
+  /* A file from the file manager is hovering this todo — dropping links it. */
+  .task-wrap.file-drop { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
   /* Cursor-following label shown while dragging (pointer-based DnD). */
   .drag-ghost {
     position: fixed; z-index: 9999; pointer-events: none;

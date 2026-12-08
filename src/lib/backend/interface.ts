@@ -1,4 +1,4 @@
-import type { Note, Todo, Settings, SyncResult, CommitInfo, Project, Whiteboard, Tag, DayEntry } from '../types';
+import type { Note, Todo, Settings, SyncResult, CommitInfo, Project, Whiteboard, Tag, DayEntry, LinkedFile } from '../types';
 
 export interface ApiBackend {
   getNotes(): Promise<Note[]>;
@@ -19,11 +19,20 @@ export interface ApiBackend {
   getWhiteboards(): Promise<Whiteboard[]>;
   saveWhiteboards(whiteboards: Whiteboard[]): Promise<void>;
 
+  getLinkedFiles(): Promise<LinkedFile[]>;
+  saveLinkedFiles(files: LinkedFile[]): Promise<void>;
+
   getJournal(): Promise<DayEntry[]>;
   saveJournal(entries: DayEntry[]): Promise<void>;
 
   getTags(): Promise<Tag[]>;
   saveTags(tags: Tag[]): Promise<void>;
+
+  /** Writes a binary file straight to the storage repo (needs a connection). */
+  putRepoFile(path: string, bytes: Uint8Array): Promise<void>;
+  /** Reads a binary file straight from the storage repo. */
+  getRepoFile(path: string): Promise<Uint8Array>;
+  deleteRepoFile(path: string): Promise<void>;
 
   syncNow(): Promise<SyncResult>;
   getLastSync(): Promise<string | null>;

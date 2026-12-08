@@ -1,5 +1,5 @@
 import { writable, derived } from 'svelte/store';
-import type { Note, Todo, Settings, SyncResult, View, Project, Whiteboard, Tag, DayEntry } from './types';
+import type { Note, Todo, Settings, SyncResult, View, Project, Whiteboard, Tag, DayEntry, LinkedFile } from './types';
 
 function localStore<T>(key: string, initial: T) {
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
@@ -53,6 +53,10 @@ export const whiteboards = writable<Whiteboard[]>([]);
 // takes over the whole content area, leaving only the sidebar/menubar visible.
 export const openWhiteboardId = writable<string | null>(null);
 
+// Linked files and folders that carry tags of their own (synced via
+// linked-files.json). A file merely attached to a todo needs no entry here.
+export const linkedFiles = writable<LinkedFile[]>([]);
+
 // Daily journal (synced via journal.json): one morning-plan/evening-review entry per day.
 export const journal = writable<DayEntry[]>([]);
 // Which daily dialog is open, if any.
@@ -100,6 +104,18 @@ export const taskFilterHideUngrouped = localStore<boolean>('todoto-filter-hide-u
 export const taskShowTags = localStore<boolean>('todoto-show-tags', true);
 // Hairline dividers between todo rows. Off gives a cleaner, borderless list.
 export const taskShowDividers = localStore<boolean>('todoto-show-dividers', true);
+
+// Home dashboard: ids of projects whose card is hidden, and whether the activity
+// charts below the cards are expanded. Per-device view preferences.
+export const dashboardHiddenProjects = localStore<string[]>('todoto-dash-hidden', []);
+export const homeShowActivity = localStore<boolean>('todoto-home-activity', false);
+
+// When each resource (by its token) was last opened on this device. Drives the
+// "last used first" order of resource rows; not synced.
+// The key encrypted copies of linked files are made with (src/lib/vault.ts).
+// Per device and never synced: without it the copies in the repo are unreadable.
+export const vaultKey = localStore<string>('todoto-vault-key', '');
+export const resourceUsage = localStore<Record<string, number>>('todoto-resource-usage', {});
 
 // Today's hand-picked workload: a date + the ids of todos selected for that day.
 // Todos are referenced by id only — they don't know they're picked. A stored date

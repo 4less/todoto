@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { notes, todos, pendingTodos, recentNotes, syncState, activeView, selectedNoteId, journal, dailyDialog, todayKey } from '$lib/stores';
+  import { notes, todos, pendingTodos, recentNotes, syncState, activeView, selectedNoteId, journal, dailyDialog, todayKey, homeShowActivity } from '$lib/stores';
+  import ProjectDashboard from './ProjectDashboard.svelte';
+  import type { Project } from '$lib/types';
   import { reviewDayKey } from '$lib/journal';
 
-  let { onSync }: { onSync: () => void } = $props();
+  let { onSync, onOpenProject }: { onSync: () => void; onOpenProject: (p: Project) => void } = $props();
 
   // ── Daily plan / review card ──────────────────────────────────────────────
   // From 17:00 (and until the review rollover after midnight) the evening review
@@ -261,7 +263,7 @@
   <header class="page-header">
     <div>
       <h1>Home</h1>
-      <p class="subtitle">Your workspace at a glance</p>
+      <p class="subtitle">What is waiting in each project</p>
     </div>
     <button class="sync-fab" onclick={onSync} title="Sync">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="{$syncState.syncing ? 'spinning' : ''}"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
@@ -276,6 +278,14 @@
     </div>
   </div>
 
+  <ProjectDashboard {onOpenProject} />
+
+  <button class="activity-toggle" onclick={() => homeShowActivity.update((v) => !v)} aria-expanded={$homeShowActivity}>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({$homeShowActivity ? 90 : 0}deg)"><polyline points="9 6 15 12 9 18"/></svg>
+    Activity and recent items
+  </button>
+
+  {#if $homeShowActivity}
   <!-- Activity calendar -->
   <div class="cal-card">
     <div class="cal-top">
@@ -455,6 +465,7 @@
       {/if}
     </section>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -482,6 +493,15 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ── Calendar card ── */
+  .activity-toggle {
+    align-self: flex-start; display: flex; align-items: center; gap: 6px;
+    background: none; border: none; cursor: pointer; padding: 4px 0;
+    color: var(--text-6); font-size: 0.8rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .activity-toggle:hover { color: var(--text-2); }
+  .activity-toggle svg { transition: transform 0.15s; }
+
   .day-card {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;

@@ -5,8 +5,10 @@
     SEARCH_FIELDS, type SearchField, type LinkKind, type LinkTarget,
   } from '$lib/links';
 
-  let { initialQuery = '', onconfirm, oncancel }: {
+  let { initialQuery = '', initialKinds = ['todo', 'note', 'board'], onconfirm, oncancel }: {
     initialQuery?: string;
+    /** Kinds ticked when the picker opens; the user can still change them. */
+    initialKinds?: LinkKind[];
     onconfirm: (tokens: string[]) => void;
     oncancel: () => void;
   } = $props();
@@ -23,7 +25,7 @@
   });
   // Every field is searched by default; the dropdown narrows it.
   let fields = $state<SearchField[]>([...SEARCH_FIELDS]);
-  let kinds = $state<LinkKind[]>(['todo', 'note', 'board']);
+  let kinds = $state<LinkKind[]>([...initialKinds]);
   let fieldsOpen = $state(false);
   let highlighted = $state(0);
   // Selection is ordered so the inserted tokens follow the order they were picked.

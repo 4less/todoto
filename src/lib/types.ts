@@ -34,6 +34,14 @@ export interface Todo {
   // Heading (ProjectGroup) this top-level todo sits under. Subtasks don't use
   // it — they belong to their parent's group (see groupOf in $lib/groups).
   group_id?: string | null;
+  // Pinned to the top of its project card on the dashboard; a pinned todo is
+  // never parked for being old. Absent means not pinned.
+  pinned?: boolean;
+  // Resources attached to this todo: link tokens (`@n:<note id>`,
+  // `@b:<board id>`, `@t:<todo id>` — see $lib/links) and linked files
+  // (`file:<absolute path>` — see $lib/fileLinks). References only: the todo
+  // doesn't own them, and deleting it leaves them untouched.
+  resources?: string[];
 }
 
 // A user-defined tag-based shortcut shown in the sidebar/drawer.
@@ -102,6 +110,34 @@ export interface Whiteboard {
   updated_at: string;
 }
 
+// ── Linked files ─────────────────────────────────────────────────────────────
+// A file or folder on disk that the app points at without copying it. Listed
+// here once it carries tags of its own (which is what puts it into a project
+// without being attached to a todo). Synced as linked-files.json.
+export interface LinkedFile {
+  /** The absolute path — doubles as the merge key. A folder ends with a slash. */
+  id: string;
+  tags: string[];
+  /** The encrypted copy kept in the storage repo, if there is one. */
+  vault?: VaultCopy;
+  created_at: string;
+  updated_at: string;
+}
+
+// An encrypted copy of a linked file in the storage repo (see src/lib/vault.ts).
+// Nothing here is secret: the key itself never leaves the devices it was set on.
+export interface VaultCopy {
+  /** Repo-relative path of the encrypted file, e.g. `vault/<uuid>.enc`. */
+  path: string;
+  /** SHA-256 (hex) of the plain file the copy was made from. */
+  sha256: string;
+  /** Size of the plain file in bytes. */
+  size: number;
+  /** Short fingerprint of the key it was encrypted with. */
+  key: string;
+  updated_at: string;
+}
+
 // ── Daily journal ────────────────────────────────────────────────────────────
 // One entry per calendar day: the morning plan (which todos, with an optional
 // goal each) and the evening review of it. Todos are referenced by id only, so
@@ -148,4 +184,4 @@ export interface CommitInfo {
   message: string;
 }
 
-export type View = 'home' | 'tasks' | 'today' | 'journal' | 'docs' | 'search';
+export type View = 'home' | 'tasks' | 'today' | 'journal' | 'docs' | 'search' | 'resources' | 'dictionary';

@@ -1,5 +1,5 @@
 import { v4 as uuid } from 'uuid';
-import type { Note, Todo, Settings, SyncResult, CommitInfo, Project, Whiteboard, Tag, DayEntry } from '../types';
+import type { Note, Todo, Settings, SyncResult, CommitInfo, Project, Whiteboard, Tag, DayEntry, LinkedFile } from '../types';
 import type { ApiBackend } from './interface';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -148,6 +148,7 @@ interface ProjectsFile { projects: Project[]; version: number; updated_at: strin
 interface TagsFile { tags: Tag[]; version: number; updated_at: string; }
 interface WhiteboardsFile { whiteboards: Whiteboard[]; version: number; }
 interface JournalFile { days: DayEntry[]; version: number; }
+interface LinkedFilesFile { files: LinkedFile[]; version: number; }
 interface TodoData { todos: Todo[]; version: number; }
 
 async function loadProjectsFile(db: IDBDatabase): Promise<ProjectsFile> {
@@ -170,6 +171,13 @@ async function loadJournalFile(db: IDBDatabase): Promise<JournalFile> {
   return { days: f?.days ?? [], version: 1 };
 }
 
+async function loadLinkedFilesFile(db: IDBDatabase): Promise<LinkedFilesFile> {
+  const f = await metaGet<Partial<LinkedFilesFile>>(db, 'linkedFiles');
+  return { files: f?.files ?? [], version: 1 };
+}
+
+const serializeLinkedFilesFile = (f: LinkedFilesFile) =>
+  JSON.stringify({ files: [...f.files].sort((a, b) => a.id.localeCompare(b.id)), version: 1 }, null, 2);
 const serializeProjectsFile = (f: ProjectsFile) =>
   JSON.stringify({ projects: f.projects, version: 1, updated_at: f.updated_at }, null, 2);
 const serializeTagsFile = (f: TagsFile) =>
@@ -349,6 +357,12 @@ function ghFromSettings(settings: Settings): Gh | null {
   return { owner: m[1], repo: m[2].replace(/\.git$/, ''), token: settings.git_token };
 }
 
+function requireGh(): Gh {
+  const gh = ghFromSettings(loadSettings());
+  if (!gh) throw new Error('Connect a GitHub repository in Settings first');
+  return gh;
+}
+
 const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
 // Every GitHub read bypasses the HTTP cache: the API marks responses cacheable
@@ -372,7 +386,7 @@ async function ghCheck(res: Response, what: string): Promise<Response> {
 }
 
 function isTextPath(path: string): boolean {
-  return path.endsWith('.md') || ['todos.json', 'projects.json', 'whiteboards.json', 'tags.json', 'journal.json'].includes(path);
+  return path.endsWith('.md') || ['todos.json', 'projects.json', 'whiteboards.json', 'tags.json', 'journal.json', 'linked-files.json'].includes(path);
 }
 
 // path → blob sha for every synced file on the default branch.
@@ -404,6 +418,16 @@ async function ghCurrentSha(gh: Gh, path: string): Promise<string | undefined> {
   const res = await ghFetch(gh, `contents/${encodePath(path)}`);
   if (res.status === 404) return undefined;
   return (await (await ghCheck(res, `stat ${path}`)).json()).sha;
+}
+
+// A file's blob sha, read from its folder's listing. Unlike ghCurrentSha this
+// works for files over 1 MB, which the contents API won't describe directly.
+async function ghShaInFolder(gh: Gh, path: string): Promise<string | undefined> {
+  const cut = path.lastIndexOf('/');
+  const res = await ghFetch(gh, `contents/${encodePath(path.slice(0, Math.max(cut, 0)))}`);
+  if (res.status === 404) return undefined;
+  const items = await (await ghCheck(res, `list ${path}`)).json();
+  return Array.isArray(items) ? items.find((i: { path: string; sha: string }) => i.path === path)?.sha : undefined;
 }
 
 // Creates/updates a file and returns its new blob sha. On a sha mismatch the
@@ -471,13 +495,14 @@ interface LocalState {
 }
 
 async function readLocalState(db: IDBDatabase, manifest: Manifest): Promise<LocalState> {
-  const [notes, todos, projects, tags, boards, journal, images] = await Promise.all([
+  const [notes, todos, projects, tags, boards, journal, linked, images] = await Promise.all([
     dbGetAll<Note>(db, 'notes'),
     dbGetAll<Todo>(db, 'todos'),
     loadProjectsFile(db),
     loadTagsFile(db),
     loadWhiteboardsFile(db),
     loadJournalFile(db),
+    loadLinkedFilesFile(db),
     dbGetAll<ImageRecord>(db, 'images'),
   ]);
   const had = (p: string) => p in manifest.files;
@@ -489,6 +514,7 @@ async function readLocalState(db: IDBDatabase, manifest: Manifest): Promise<Loca
   if (tags.tags.length || tags.updated_at || had('tags.json')) text.set('tags.json', serializeTagsFile(tags));
   if (boards.whiteboards.length || had('whiteboards.json')) text.set('whiteboards.json', serializeWhiteboardsFile(boards));
   if (journal.days.length || had('journal.json')) text.set('journal.json', serializeJournalFile(journal));
+  if (linked.files.length || had('linked-files.json')) text.set('linked-files.json', serializeLinkedFilesFile(linked));
   for (const t of todos) {
     if (t.notes && t.notes.trim() !== '') text.set(taskNotePath(t.id), t.notes);
   }
@@ -690,6 +716,10 @@ async function runSync(db: IDBDatabase, settings: Settings): Promise<SyncStats> 
   if (finalJournal != null && newFiles['journal.json'] === (await textSha(finalJournal))) {
     newBaseIds['journal.json'] = (JSON.parse(finalJournal) as JournalFile).days.map((d) => d.id);
   }
+  const finalLinked = changes.get('linked-files.json')?.content ?? now.text.get('linked-files.json');
+  if (finalLinked != null && newFiles['linked-files.json'] === (await textSha(finalLinked))) {
+    newBaseIds['linked-files.json'] = (JSON.parse(finalLinked) as LinkedFilesFile).files.map((f) => f.id);
+  }
 
   await metaSet(db, 'manifest', { repo: settings.repo_url, files: newFiles, baseIds: newBaseIds } satisfies Manifest);
   return stats;
@@ -721,6 +751,11 @@ function resolveConflict(
     const l = (JSON.parse(L) as JournalFile).days ?? [];
     const r = (JSON.parse(Rc) as JournalFile).days ?? [];
     return serializeJournalFile({ days: mergeById(l, r, manifest.baseIds[path]), version: 1 });
+  }
+  if (path === 'linked-files.json') {
+    const l = (JSON.parse(L) as LinkedFilesFile).files ?? [];
+    const r = (JSON.parse(Rc) as LinkedFilesFile).files ?? [];
+    return serializeLinkedFilesFile({ files: mergeById(l, r, manifest.baseIds[path]), version: 1 });
   }
   if (path === 'projects.json' || path === 'tags.json') {
     // Whole-file last-write-wins.
@@ -805,6 +840,8 @@ async function applyTextChanges(
   if (boards) await metaSet(db, 'whiteboards', { whiteboards: boards.whiteboards ?? [], version: 1 });
   const journal = json('journal.json');
   if (journal) await metaSet(db, 'journal', { days: journal.days ?? [], version: 1 });
+  const linked = json('linked-files.json');
+  if (linked) await metaSet(db, 'linkedFiles', { files: linked.files ?? [], version: 1 });
 }
 
 // ── Sync entry point (serialised) ─────────────────────────────────────────────
@@ -960,6 +997,12 @@ export const idbBackend: ApiBackend = {
     await metaSet(await openDb(), 'whiteboards', { whiteboards, version: 1 });
   },
 
+  getLinkedFiles: async () => (await loadLinkedFilesFile(await ready())).files,
+
+  saveLinkedFiles: async (files) => {
+    await metaSet(await openDb(), 'linkedFiles', { files, version: 1 });
+  },
+
   getJournal: async () => (await loadJournalFile(await ready())).days,
 
   saveJournal: async (days) => {
@@ -970,6 +1013,26 @@ export const idbBackend: ApiBackend = {
 
   saveTags: async (tags) => {
     await metaSet(await openDb(), 'tags', { tags, version: 1, updated_at: new Date().toISOString() });
+  },
+
+  // Encrypted copies of linked files go straight to GitHub rather than through
+  // the sync: they are large, opaque, and only ever written on request.
+  putRepoFile: async (path, bytes) => {
+    const gh = requireGh();
+    await ghPut(gh, path, bytesToBase64(bytes), await ghShaInFolder(gh, path));
+  },
+
+  getRepoFile: async (path) => {
+    const gh = requireGh();
+    const sha = await ghShaInFolder(gh, path);
+    if (!sha) throw new Error('The encrypted copy is not in the repository');
+    return new Uint8Array(await (await ghBlob(gh, sha)).arrayBuffer());
+  },
+
+  deleteRepoFile: async (path) => {
+    const gh = requireGh();
+    const sha = await ghShaInFolder(gh, path);
+    if (sha) await ghDelete(gh, path, sha);
   },
 
   syncNow,

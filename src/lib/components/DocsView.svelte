@@ -5,6 +5,7 @@
   import { canonicalizeAll } from '$lib/tags';
   import { attachMention } from '$lib/mentions';
   import { installLinkPlugin } from '$lib/milkdownLinks';
+  import { installDefineButton } from '$lib/milkdownDict';
   import { api } from '$lib/api';
   import type { Note, CommitInfo } from '$lib/types';
   import { extractTasksFromMarkdown } from '$lib/taskAnnotations';
@@ -706,7 +707,7 @@
       const pm = editorEl.querySelector('.ProseMirror');
       if (pm instanceof HTMLElement) pm.style.paddingTop = '0';
       patchToolbarCodeButton(c, editorEl);
-      removeCodeBox = installCodeBoxButton(c);
+      { const a = installCodeBoxButton(c), b = installDefineButton(c); removeCodeBox = () => { a(); b(); }; }
       c.editor.action((ctx) => { installCodeBlockPlugin(ctx); installLinkPlugin(ctx); });
       if (currentNote && currentMarkdown) {
         crepe.editor.action(replaceAll(toDisplayMarkdown(currentMarkdown)));

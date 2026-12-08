@@ -2,6 +2,36 @@
   import { settings, showSettings, syncState, theme, taskShowDividers } from '$lib/stores';
   import { api } from '$lib/api';
   import type { Settings } from '$lib/types';
+  import { vaultKey, linkedFiles } from '$lib/stores';
+  import { generateKey, parseKey } from '$lib/vault';
+
+  // Encryption key for the encrypted copies of linked files. Applied at once,
+  // not with "Save": it is a per-device secret, not a synced setting.
+  let keyShown = $state(false);
+  let keyJustMade = $state(false);
+  let keyCopied = $state(false);
+  let keyInput = $state('');
+  let keyError = $state('');
+  let confirmForget = $state(false);
+  let copies = $derived($linkedFiles.filter((f) => f.vault).length);
+
+  function makeKey() {
+    vaultKey.set(generateKey());
+    keyShown = true; keyJustMade = true; keyCopied = false;
+  }
+  function useKey() {
+    if (!parseKey(keyInput)) { keyError = 'That is not a todoto key (43 letters, digits, - and _).'; return; }
+    vaultKey.set(keyInput.trim());
+    keyInput = ''; keyError = ''; keyShown = false; keyJustMade = false;
+  }
+  async function copyKey() {
+    await navigator.clipboard.writeText($vaultKey);
+    keyCopied = true;
+  }
+  function forgetKey() {
+    vaultKey.set('');
+    confirmForget = false; keyShown = false; keyJustMade = false;
+  }
 
   let { onSaved }: { onSaved: () => void } = $props();
 
@@ -151,6 +181,54 @@
       {/if}
     </section>
 
+    <!-- Encrypted copies of linked files -->
+    <section class="settings-section">
+      <h3>Encrypted files</h3>
+      <p class="section-desc">
+        A linked file can keep an encrypted copy in your storage repo (right-click the file).
+        The copy is readable only with the key below, which stays on this device and is never synced.
+      </p>
+      {#if $vaultKey}
+        <div class="field">
+          <label for="s-vault-key">Encryption key</label>
+          <div class="vault-row">
+            <input id="s-vault-key" class="input mono" readonly type={keyShown ? 'text' : 'password'} value={$vaultKey} />
+            <button class="btn-secondary" onclick={() => (keyShown = !keyShown)}>{keyShown ? 'Hide' : 'Show'}</button>
+            <button class="btn-secondary" onclick={copyKey}>{keyCopied ? 'Copied' : 'Copy'}</button>
+          </div>
+          <div class="field-hint" class:warn={keyJustMade}>
+            {#if keyJustMade}
+              <strong>Save this key in your password manager now.</strong> Without it the encrypted copies cannot be read, and there is no way to recover it.
+            {:else}
+              Paste this key into Settings on your other devices. Keep it in a password manager, never in a doc or todo here.
+            {/if}
+          </div>
+        </div>
+        {#if confirmForget}
+          <div class="vault-row">
+            <button class="btn-secondary danger" onclick={forgetKey}>Really remove the key from this device</button>
+            <button class="btn-secondary" onclick={() => (confirmForget = false)}>Cancel</button>
+          </div>
+          {#if copies > 0}<div class="field-hint warn">{copies} encrypted {copies === 1 ? 'copy needs' : 'copies need'} this key. Make sure it is saved elsewhere.</div>{/if}
+        {:else}
+          <button class="btn-secondary self-start" onclick={() => (confirmForget = true)}>Remove key from this device…</button>
+        {/if}
+      {:else}
+        <div class="vault-row">
+          <button class="btn-secondary" onclick={makeKey}>Generate a new key</button>
+        </div>
+        <div class="field">
+          <label for="s-vault-paste">Or paste the key from another device</label>
+          <div class="vault-row">
+            <input id="s-vault-paste" class="input mono" type="password" bind:value={keyInput} placeholder="43 characters"
+              onkeydown={(e) => { if (e.key === 'Enter') useKey(); }} />
+            <button class="btn-secondary" disabled={!keyInput.trim()} onclick={useKey}>Use key</button>
+          </div>
+          {#if keyError}<div class="field-hint warn">{keyError}</div>{/if}
+        </div>
+      {/if}
+    </section>
+
     {#if testResult}
       <div class="test-result {testResult.startsWith('✓') ? 'success' : 'error'}">
         {testResult}
@@ -220,6 +298,20 @@
   .input.narrow { max-width: 120px; }
 
   .token-row { display: flex; gap: 8px; }
+
+  .vault-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .vault-row .input { flex: 1; min-width: 160px; }
+  .input.mono { font-family: ui-monospace, monospace; font-size: 0.8rem; }
+  .btn-secondary {
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+    border: 1px solid var(--border-2); background: transparent; color: var(--text-3);
+    font-size: 0.82rem; font-family: inherit;
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn-secondary:disabled { opacity: 0.45; cursor: default; }
+  .btn-secondary.danger { border-color: var(--red); color: var(--red); }
+  .btn-secondary.self-start { align-self: flex-start; }
+  .field-hint.warn { color: var(--yellow); }
   .token-row .input { flex: 1; }
   .toggle-btn {
     padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-2);
